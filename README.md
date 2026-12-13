@@ -1,52 +1,47 @@
-# Chapter 3: lead-field design of a bifunctional microelectrode array
+# Spheractor simulations (thesis Chapter 4)
 
-Simulations of a planar MEA with two 200 µm × 700 µm macroelectrodes and nine 30 µm
-microelectrodes, sensing a 3D cardiac organoid. All problems are solved with a cell-centred
-finite-volume method on a graded grid (NumPy, SciPy, PyAMG).
+Python re-implementation of the Spheractor flow, shear-stress and oxygen simulations:
+single wells (static U-bottom control, Spheractor, offset ports with equal diameters,
+commercial-style ports) and eight-well series chains.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `leadfield_200x700.py` | Lead-field analysis (Helmholtz reciprocity): uniformity CV and sensitivity ratio S against electrode gap and organoid size; solver verification. Also provides the grid and geometry helpers used by the other scripts |
-| `frequency_domain_200x700.py` | Impedance spectra (10 kHz – 10 MHz), potential and current density in global (macro–macro) and local (micro–macro) mode; optional double layer (20 µF/cm²) |
-| `make_fd_figures.py` | Figures and one CSV per figure from the frequency-domain cases |
-| `contraction_200x700.py` | Impedance change of a contracting organoid (1, 2 and 5 % isotropic shrinkage) |
+| `geom.py` | Builds the half-well geometry and tetrahedral mesh with Gmsh/OpenCASCADE. All dimensions come from the SolidWorks STEP files. |
+| `fem.py` | Finite-element solvers (scikit-fem): Stokes flow (Taylor–Hood P2–P1, MINRES + AMG), wall shear stress, mean fluid age, and transient oxygen convection–diffusion with Michaelis–Menten uptake. |
+| `run_sph.py` | The campaign: `flow`, `control`, `single [designs]`, `chain <velocity>`, `flowfine`. |
+| `verify_o2.py` | Checks the oxygen solver against the analytical steady solution for a consuming sphere. |
+| `make_sph_figures.py` | All figures (PNG) and their data tables (CSV). |
 
-## Model
+## Environment
 
-| Item | Value |
-|---|---|
-| Well (medium) | 4 mm × 4 mm × 1.5 mm, σ = 1.5 S/m, εr = 80, insulating walls and top |
-| Organoid | sphere resting on the substrate, 0.5–1.0 mm, σ = 0.1 S/m, εr = 50 |
-| Macroelectrodes | 200 µm × 700 µm, inner gap 0.25–2.5 mm (fabricated: 1.0 mm) |
-| Microelectrode | 30 µm |
-| Uniformity criterion | CV ≤ 0.30 |
+Python ≥ 3.10 with `gmsh` (with OpenCASCADE), `scikit-fem`, `meshio`, `pyamg`, `numpy`, `scipy`, `matplotlib`, `pandas`.
+With conda: `conda install -c conda-forge gmsh python-gmsh scikit-fem meshio pyamg numpy scipy matplotlib pandas`.
 
-Only half of the domain is solved, using mirror symmetry.
-
-## Run
+## Running
 
 ```bash
-python leadfield_200x700.py --quick        # one case, about 20 s: checks the installation
-python leadfield_200x700.py                # gap sweep, verification and figures (about 10 min)
-python frequency_domain_200x700.py         # all frequency-domain cases (about 1.5–2 h), resumable
-python frequency_domain_200x700.py --only g1000_global_d500
-python frequency_domain_200x700.py --part 1/2   # split the cases over machines
-python make_fd_figures.py                  # figures into fd_figures/
-python contraction_200x700.py              # contraction cases (about 30 min) + figure
-python contraction_200x700.py --plot       # figure only, from the CSV
+python run_sph.py flow          # 3 designs x 2 spheroid sizes (about 3-4 min each)
+python run_sph.py flowfine      # finer mesh for the shear-stress convergence check
+python run_sph.py control       # static well, oxygen over 12 h
+python run_sph.py single        # 3 designs x 2 sizes x 5 inlet velocities
+python run_sph.py chain 1e-5    # 8-well chains at one inlet velocity (repeat for 1e-6)
+python verify_o2.py
+python make_sph_figures.py fig_flow fig_shear fig_age fig_oxygen_fields fig_oxygen_time_profiles fig_config fig_chain_profiles fig_chain_summary fig_verification
 ```
 
-## Outputs (next to the scripts)
+Results are written to `cases/` (npz) and figures to `figs/`.
 
-- `leadfield_sweep_200x700.csv`, `fig_leadfield_maps_200x700.png`, `fig_cv_s_vs_gap_200x700.png`,
-  `fig_solver_verification_200x700.png` (spreading resistance of a disc against 1/(4σa),
-  reciprocity against a direct simulation, grid independence)
-- `fd_cases/*.npz` (one file per case) and `fd_figures/*.png|csv`
-- `contraction_impedance.csv`, `fig16_contraction_impedance.png`
+## Model summary
 
-## Limits
-
-Electrodes are ideal conductors unless the double layer is switched on; contraction is modelled as
-uniform shrinkage; measurement noise is not simulated.
+* Medium: ρ = 993 kg/m³, μ = 6.9e-4 Pa·s, D = 3e-9 m²/s. Organoid: D = 1.07e-9 m²/s,
+  OCR·ρ = 6.93e-3 mol/m³/s, Km = 0.201 mol/m³ (Magliaro et al. 2019). c0 = 0.2 mol/m³.
+* Mean inlet velocity 1e-7 to 1e-5 m/s in the 1 mm inlet (five log-spaced values),
+  that is, 0.0047 to 0.47 µL/min.
+* Stokes flow is linear: each geometry is solved once at 1e-5 m/s and scaled.
+* Perfused wells are sealed by the lid; the static well is open to air (c = c0 at its surface).
+  The 2 mm bottom opening for the MEA is closed.
+* Eight-well chains: in series every well carries the same flow, so each well uses the flow field
+  of the single well; the outlet concentration of well k is passed through a 1D model of
+  the connector to the inlet of well k+1.
