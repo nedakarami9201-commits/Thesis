@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "PhD thesis code: cardiotoxicity in 3D cardioids (LLSM, bifunctional MEA, Spheractor)"
+authors:
+  - family-names: Karami
+    given-names: Neda
+    affiliation: "TU Wien, Vienna, Austria"
+    email: neda.karami@tuwien.ac.at
+version: 1.0.0
+date-released: 2026-12-13
+license: MIT
+repository-code: "https://github.com/<user>/phd-thesis-code"
